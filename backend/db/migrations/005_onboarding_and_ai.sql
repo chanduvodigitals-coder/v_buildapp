@@ -1,0 +1,40 @@
+CREATE TABLE IF NOT EXISTS user_onboarding_answers (
+  user_id CHAR(36) NOT NULL,
+  display_name VARCHAR(100) NULL,
+  gender VARCHAR(24) NOT NULL DEFAULT 'Male',
+  focus_areas_json JSON NOT NULL,
+  main_goals_json JSON NOT NULL,
+  motivations_json JSON NOT NULL,
+  pushup_level VARCHAR(32) NOT NULL DEFAULT 'Beginner',
+  concerns_json JSON NOT NULL,
+  activity_level VARCHAR(32) NOT NULL DEFAULT 'Lightly active',
+  weekly_goal_days TINYINT UNSIGNED NOT NULL DEFAULT 4,
+  first_day_of_week ENUM('SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY') NOT NULL DEFAULT 'SUNDAY',
+  weight_kg DECIMAL(5,2) NOT NULL DEFAULT 70.00,
+  height_cm DECIMAL(5,2) NOT NULL DEFAULT 170.00,
+  completed_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_onboarding_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_ai_plans (
+  user_id CHAR(36) NOT NULL,
+  plan_title VARCHAR(120) NOT NULL,
+  plan_subtitle VARCHAR(255) NOT NULL,
+  daily_time_label VARCHAR(40) NOT NULL,
+  level_label VARCHAR(32) NOT NULL,
+  target_area_label VARCHAR(80) NOT NULL,
+  equipment_label VARCHAR(64) NOT NULL,
+  coaching_note TEXT NOT NULL,
+  safety_filters_json JSON NOT NULL,
+  recommended_workout_ids_json JSON NOT NULL,
+  recommended_exercise_ids_json JSON NOT NULL,
+  excluded_exercise_count SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  weekly_schedule_json JSON NOT NULL,
+  model_used VARCHAR(80) NOT NULL DEFAULT 'rule-engine',
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_ai_plan_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

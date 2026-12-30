@@ -1,0 +1,39 @@
+{
+  "name": "homeworkout-backend",
+  "version": "1.0.0",
+  "description": "Node.js + Express REST API for Home Workout (No Equipment) clone backed by XAMPP MySQL (port 3306)",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "start:railway": "node db/migrate.js && node db/seed.js && node db/seed_full_500.js && node src/server.js",
+    "dev": "node --watch src/server.js",
+    "db:migrate": "node db/migrate.js",
+    "db:seed": "node db/seed.js",
+    "db:seed:500": "node db/seed_full_500.js",
+    "db:reset": "node db/migrate.js && node db/seed.js && node db/seed_full_500.js",
+    "media:generate": "node scripts/generate-media.js",
+    "test": "node --test --test-concurrency=1 tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mysql2": "^3.11.5",
+    "pino": "^9.6.0",
+    "pino-http": "^10.4.0",
+    "swagger-ui-express": "^5.0.1",
+    "yaml": "^2.7.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "supertest": "^7.0.0"
+  }
+}

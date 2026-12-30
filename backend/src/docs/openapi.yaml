@@ -1,0 +1,222 @@
+openapi: 3.0.3
+info:
+  title: Home Workout (No Equipment) REST API
+  version: 1.0.0
+  description: >
+    Clean-room Node.js + Express backend for the Home Workout Android client,
+    backed by XAMPP MySQL on port 3306.
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local dev server
+  - url: http://10.0.2.2:4000/api/v1
+    description: Android Emulator host alias
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+paths:
+  /health:
+    get:
+      summary: API & MySQL health check
+      responses:
+        "200":
+          description: Healthy status and catalog version
+  /auth/guest:
+    post:
+      summary: Create an anonymous guest user and issue JWT pair
+      responses:
+        "201":
+          description: Guest user and tokens
+  /auth/register:
+    post:
+      summary: Register email account (upgrades current guest Bearer session if present)
+      responses:
+        "201":
+          description: Registered user and tokens
+  /auth/login:
+    post:
+      summary: Sign in with email and password
+      responses:
+        "200":
+          description: Authenticated user and tokens
+  /auth/refresh:
+    post:
+      summary: Rotate refresh token
+      responses:
+        "200":
+          description: New access and refresh tokens
+  /me:
+    get:
+      summary: Get current user profile and settings
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Profile and settings
+  /me/profile:
+    put:
+      summary: Update profile / onboarding metrics
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Updated profile
+  /me/settings:
+    put:
+      summary: Update app settings
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Updated settings
+  /catalog/sync:
+    get:
+      summary: Full or delta catalog sync payload
+      parameters:
+        - in: query
+          name: sinceVersion
+          schema: { type: integer, default: 0 }
+      responses:
+        "200":
+          description: Catalog snapshot or upToDate marker
+  /exercises:
+    get:
+      summary: Search and filter exercises
+      responses:
+        "200":
+          description: Paginated exercises
+  /exercises/{id}:
+    get:
+      summary: Exercise detail, instructions, and same-muscle replacements
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Exercise detail
+  /workouts:
+    get:
+      summary: Filter preset workouts
+      responses:
+        "200":
+          description: Workout list
+  /workouts/{id}:
+    get:
+      summary: Workout detail with ordered exercises
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Workout detail
+  /plans:
+    get:
+      summary: List 4-week workout challenges
+      responses:
+        "200":
+          description: Plan list
+  /plans/{id}:
+    get:
+      summary: Plan detail with 28-day schedule
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Plan detail
+  /plans/{id}/enroll:
+    post:
+      summary: Start or restart a 28-day plan
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "201":
+          description: Created enrollment
+  /custom-workouts:
+    get:
+      summary: List user custom workouts
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: List }
+    post:
+      summary: Create custom workout
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Created }
+  /sessions:
+    post:
+      summary: Record completed or aborted workout session (idempotent)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Recorded session + unlocked achievements }
+    get:
+      summary: List paginated workout history
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: History page }
+  /reports/summary:
+    get:
+      summary: Totals, streak, weekly goal, and BMI snapshot
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Summary report }
+  /reports/calendar:
+    get:
+      summary: Monthly activity markers
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: month
+          required: true
+          schema: { type: string, example: "2026-12" }
+      responses:
+        "200": { description: Calendar days }
+  /reports/weight:
+    get:
+      summary: Weight history series and BMI
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Weight series }
+    post:
+      summary: Log weight entry (idempotent)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Logged weight }
+  /reminders:
+    get:
+      summary: List reminders
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Reminder list }
+    post:
+      summary: Create reminder
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Created reminder }
+  /achievements:
+    get:
+      summary: Achievement catalog with user progress
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Achievement list }
+  /sync/push:
+    post:
+      summary: Batch replay offline mutations idempotently
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Per-mutation status }
+  /sync/pull:
+    get:
+      summary: Incremental pull of user entities since ISO cursor
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Changes delta }

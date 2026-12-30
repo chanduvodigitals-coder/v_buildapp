@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="360" height="220">
+  <defs>
+    <linearGradient id="bg-superman-swimmers" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0F766E" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#14B8A6" stop-opacity="0.28"/>
+    </linearGradient>
+    <linearGradient id="acc-superman-swimmers" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0F766E"/>
+      <stop offset="100%" stop-color="#14B8A6"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="220" rx="20" fill="url(#bg-superman-swimmers)"/>
+  <circle cx="290" cy="48" r="68" fill="#14B8A6" fill-opacity="0.12"/>
+  <rect x="20" y="18" rx="10" width="66" height="24" fill="url(#acc-superman-swimmers)"/>
+  <text x="53" y="34" text-anchor="middle" fill="#fff" font-family="system-ui,sans-serif" font-size="12" font-weight="700">x20</text>
+  <text x="340" y="34" text-anchor="end" fill="#0F766E" font-family="system-ui,sans-serif" font-size="13" font-weight="700">⚡⚡</text>
+  <g transform="translate(180, 98)" stroke="#0F766E" stroke-width="10" stroke-linecap="round" fill="none">
+    <circle cx="0" cy="-42" r="14" fill="#0F766E" stroke="none"/>
+    <line x1="0" y1="-26" x2="0" y2="18">
+      <animateTransform attributeName="transform" type="rotate" values="-4 0 0;4 0 0;-4 0 0" dur="1.8s" repeatCount="indefinite"/>
+    </line>
+    <line x1="-26" y1="-12" x2="26" y2="-12"/>
+    <line x1="0" y1="18" x2="-18" y2="48"/>
+    <line x1="0" y1="18" x2="18" y2="48"/>
+  </g>
+  <text x="20" y="186" fill="#0F172A" font-family="system-ui,sans-serif" font-size="16" font-weight="700">Swimmers</text>
+  <text x="20" y="206" fill="#475569" font-family="system-ui,sans-serif" font-size="12">Back Extensors • No Equipment</text>
+</svg>

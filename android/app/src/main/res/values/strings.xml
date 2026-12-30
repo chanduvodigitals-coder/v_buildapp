@@ -1,0 +1,40 @@
+<resources>
+    <string name="app_name">Home Workout</string>
+    <string name="reminder_channel_name">Workout Reminders</string>
+    <string name="reminder_channel_desc">Daily scheduled reminders to complete your workout</string>
+
+    <!-- Bottom navigation (exact screenshot labels p.1, 18, 25, 27) -->
+    <string name="tab_training">Training</string>
+    <string name="tab_discover">Discover</string>
+    <string name="tab_report">Report</string>
+    <string name="tab_settings">Settings</string>
+    <string name="tab_more">Settings</string>
+
+    <!-- Common labels -->
+    <string name="body_focus">Body Focus</string>
+    <string name="workouts">Workouts</string>
+    <string name="no_equipment">No Equipment</string>
+    <string name="beginner">Beginner</string>
+    <string name="intermediate">Intermediate</string>
+    <string name="advanced">Advanced</string>
+    <string name="weekly_goal">Weekly Goal</string>
+    <string name="weekly_summary">Weekly Summary</string>
+    <string name="active_days">Active Days</string>
+    <string name="day_streak">Day Streak</string>
+    <string name="history">History</string>
+    <string name="settings">Settings</string>
+    <string name="search_workouts">Search workouts, plans...</string>
+    <string name="start_workout">Start Workout</string>
+    <string name="start">Start</string>
+    <string name="finish">Finish</string>
+    <string name="rest">REST</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="skip">Skip</string>
+    <string name="next">Next</string>
+    <string name="done">DONE</string>
+    <string name="calories">Calories</string>
+    <string name="minutes">Minutes</string>
+    <string name="reps">Reps</string>
+    <string name="how_do_you_feel">How do you feel about today\'s workout?</string>
+</resources>
