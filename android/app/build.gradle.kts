@@ -19,9 +19,9 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Physical phone on LAN reaches PC backend directly (also allow 10.0.2.2 in network_security_config.xml)
-        buildConfigField("String", "API_BASE_URL", "\"http://192.168.29.119:4000/api/v1/\"")
-        buildConfigField("String", "MEDIA_BASE_URL", "\"http://192.168.29.119:4000\"")
+        // Live Railway Cloud backend (works on any Wi-Fi or mobile data network, no PC required)
+        buildConfigField("String", "API_BASE_URL", "\"https://vbuildapp-production-1205ab85.up.railway.app/api/v1/\"")
+        buildConfigField("String", "MEDIA_BASE_URL", "\"https://vbuildapp-production-1205ab85.up.railway.app\"")
     }
 
     buildTypes {

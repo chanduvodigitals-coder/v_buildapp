@@ -150,7 +150,26 @@ class WorkoutRepository @Inject constructor(
 
     suspend fun updateRemoteProfile(req: UpdateProfileRequest): UpdateProfileResponse = api.updateProfile(req)
 
-    suspend fun uploadAvatar(dataUrl: String): AvatarResponse = api.uploadAvatar(UploadAvatarRequest(dataUrl))
+    suspend fun refreshSessionIfPossible(): Boolean {
+        val rt = prefs.getRefreshToken() ?: return false
+        return runCatching {
+            val res = api.refresh(com.homeworkout.clone.data.remote.RefreshRequest(rt))
+            prefs.saveTokens(res.tokens.accessToken, res.tokens.refreshToken, res.user.id, res.user.authProvider)
+            true
+        }.getOrDefault(false)
+    }
+
+    suspend fun uploadAvatar(dataUrl: String): AvatarResponse {
+        return try {
+            api.uploadAvatar(UploadAvatarRequest(dataUrl))
+        } catch (err: retrofit2.HttpException) {
+            if (err.code() == 401 && refreshSessionIfPossible()) {
+                api.uploadAvatar(UploadAvatarRequest(dataUrl))
+            } else {
+                throw err
+            }
+        }
+    }
 
     suspend fun pushRemoteSettings(body: Map<String, Any>) {
         runCatching { api.updateSettings(body) }

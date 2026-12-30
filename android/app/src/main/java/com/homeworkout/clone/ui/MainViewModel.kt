@@ -3,7 +3,9 @@ package com.homeworkout.clone.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.Build
 import android.util.Base64
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -520,29 +522,64 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    private fun friendlyApiError(err: Throwable, fallback: String): String {
+        if (err is retrofit2.HttpException) {
+            val raw = runCatching { err.response()?.errorBody()?.string() }.getOrNull().orEmpty()
+            val msg = runCatching {
+                org.json.JSONObject(raw).optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
+            }.getOrNull()
+            if (!msg.isNullOrBlank()) return msg
+            if (err.code() == 401) return "Session expired — please sign out & sign in again."
+            if (err.code() == 413) return "Image is too large — try another photo."
+            return "$fallback (HTTP ${err.code()})"
+        }
+        return err.message ?: fallback
+    }
+
     fun uploadAvatarFromUri(context: Context, uri: Uri, onDone: (ok: Boolean, err: String?) -> Unit) {
         viewModelScope.launch {
             _profileBusy.value = true
             runCatching {
                 val dataUrl = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { stream ->
-                        val original = BitmapFactory.decodeStream(stream)
-                            ?: error("Could not decode image")
-                        val maxSide = 640
-                        val ratio = maxOf(original.width, original.height).toFloat() / maxSide
-                        val scaled = if (ratio > 1f) {
+                    val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        val src = ImageDecoder.createSource(context.contentResolver, uri)
+                        ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
+                            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                            val maxDim = maxOf(info.size.width, info.size.height)
+                            if (maxDim > 640) {
+                                val scale = 640f / maxDim
+                                decoder.setTargetSize(
+                                    (info.size.width * scale).toInt().coerceAtLeast(1),
+                                    (info.size.height * scale).toInt().coerceAtLeast(1)
+                                )
+                            }
+                        }
+                    } else {
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                        var sample = 1
+                        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1280) {
+                            sample *= 2
+                        }
+                        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                        val decoded = context.contentResolver.openInputStream(uri)?.use {
+                            BitmapFactory.decodeStream(it, null, opts)
+                        } ?: error("Could not decode selected photo")
+                        val maxDim = maxOf(decoded.width, decoded.height)
+                        if (maxDim > 640) {
+                            val ratio = 640f / maxDim
                             Bitmap.createScaledBitmap(
-                                original,
-                                (original.width / ratio).toInt().coerceAtLeast(1),
-                                (original.height / ratio).toInt().coerceAtLeast(1),
+                                decoded,
+                                (decoded.width * ratio).toInt().coerceAtLeast(1),
+                                (decoded.height * ratio).toInt().coerceAtLeast(1),
                                 true
                             )
-                        } else original
-                        val baos = ByteArrayOutputStream()
-                        scaled.compress(Bitmap.CompressFormat.JPEG, 82, baos)
-                        val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
-                        "data:image/jpeg;base64,$b64"
-                    } ?: error("Could not open selected image")
+                        } else decoded
+                    }
+                    val baos = ByteArrayOutputStream()
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 82, baos)
+                    val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+                    "data:image/jpeg;base64,$b64"
                 }
                 repo.uploadAvatar(dataUrl)
             }.onSuccess { res ->
@@ -551,7 +588,7 @@ class MainViewModel @Inject constructor(
                 onDone(true, null)
             }.onFailure { err ->
                 _profileBusy.value = false
-                onDone(false, err.message ?: "Avatar upload failed")
+                onDone(false, friendlyApiError(err, "Avatar upload failed"))
             }
         }
     }

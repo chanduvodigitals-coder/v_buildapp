@@ -207,15 +207,39 @@ router.post(
     if (!match) {
       throw new AppError(400, 'INVALID_IMAGE', 'Avatar must be a base64 JPEG, PNG, or WebP image');
     }
+    const mimeType = match[1] === 'jpg' ? 'image/jpeg' : `image/${match[1]}`;
     const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
     const buf = Buffer.from(match[2], 'base64');
     if (buf.length < 32 || buf.length > 3_800_000) {
       throw new AppError(400, 'INVALID_IMAGE_SIZE', 'Avatar image must be under 3.5 MB');
     }
-    fs.mkdirSync(AVATARS_DIR, { recursive: true });
-    const fileName = `${req.user.id}-${Date.now()}.${ext}`;
-    fs.writeFileSync(path.join(AVATARS_DIR, fileName), buf);
-    const avatarUrl = `/uploads/avatars/${fileName}`;
+
+    const [[user]] = await pool.query(
+      'SELECT id FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1',
+      [req.user.id]
+    );
+    if (!user) {
+      throw new AppError(401, 'USER_NOT_FOUND', 'Session expired — please sign out and sign in again.');
+    }
+
+    // Store persistently in MySQL so avatars survive Railway container redeploys
+    await pool.query(
+      `INSERT INTO user_avatars (user_id, mime_type, data)
+       VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE mime_type = VALUES(mime_type), data = VALUES(data), updated_at = CURRENT_TIMESTAMP(3)`,
+      [req.user.id, mimeType, buf]
+    );
+
+    // Best-effort local disk copy for local dev compatibility
+    try {
+      fs.mkdirSync(AVATARS_DIR, { recursive: true });
+      const fileName = `${req.user.id}-${Date.now()}.${ext}`;
+      fs.writeFileSync(path.join(AVATARS_DIR, fileName), buf);
+    } catch {
+      // Ignore ephemeral filesystem errors in cloud containers
+    }
+
+    const avatarUrl = `/api/v1/avatars/${req.user.id}?v=${Date.now()}`;
     await pool.query('UPDATE users SET avatar_url = ? WHERE id = ?', [avatarUrl, req.user.id]);
     res.json({ avatarUrl });
   })

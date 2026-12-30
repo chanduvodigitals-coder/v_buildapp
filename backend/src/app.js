@@ -11,6 +11,7 @@ const swaggerUi = require('swagger-ui-express');
 const YAML = require('yaml');
 
 const { env } = require('./config/env');
+const { pool } = require('./config/db');
 const { logger } = require('./config/logger');
 const { apiLimiter } = require('./middleware/rateLimit');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
@@ -85,6 +86,28 @@ function createApp() {
   }
 
   // API v1 routes
+  // Public persistent avatar endpoint backed by MySQL user_avatars (safe for Coil without Bearer header)
+  app.get('/api/v1/avatars/:userId', async (req, res, next) => {
+    try {
+      const userId = String(req.params.userId || '').trim();
+      if (!/^[a-zA-Z0-9-]{8,64}$/.test(userId)) {
+        return res.status(400).end();
+      }
+      const [[row]] = await pool.query(
+        'SELECT mime_type, data FROM user_avatars WHERE user_id = ? LIMIT 1',
+        [userId]
+      );
+      if (!row || !row.data) {
+        return res.status(404).end();
+      }
+      res.set('Content-Type', row.mime_type || 'image/jpeg');
+      res.set('Cache-Control', 'public, max-age=86400');
+      return res.send(row.data);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   app.use('/api/v1/health', healthRoutes);
   app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/me', profileRoutes);

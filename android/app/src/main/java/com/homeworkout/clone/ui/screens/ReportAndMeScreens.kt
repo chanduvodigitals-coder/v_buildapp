@@ -1050,9 +1050,22 @@ fun MeSettingsScreen(
         }
     }
 
+    var avatarLoadFailed by remember(localState.avatarUrl) { mutableStateOf(false) }
     val fullAvatarUrl = remember(localState.avatarUrl) {
         localState.avatarUrl?.let { raw ->
-            if (raw.startsWith("http")) raw else "${BuildConfig.MEDIA_BASE_URL}$raw"
+            when {
+                raw.startsWith("data:image/") -> raw
+                raw.contains("/api/v1/avatars/") -> {
+                    val path = raw.substring(raw.indexOf("/api/v1/avatars/"))
+                    "${BuildConfig.MEDIA_BASE_URL}$path"
+                }
+                raw.contains("/uploads/") -> {
+                    val path = raw.substring(raw.indexOf("/uploads/"))
+                    "${BuildConfig.MEDIA_BASE_URL}$path"
+                }
+                raw.startsWith("http") -> raw
+                else -> "${BuildConfig.MEDIA_BASE_URL}$raw"
+            }
         }
     }
 
@@ -1090,11 +1103,12 @@ fun MeSettingsScreen(
                                     )
                                 }
                         ) {
-                            if (fullAvatarUrl != null) {
+                            if (fullAvatarUrl != null && !avatarLoadFailed) {
                                 AsyncImage(
                                     model = fullAvatarUrl,
                                     contentDescription = "Profile photo",
                                     contentScale = ContentScale.Crop,
+                                    onError = { avatarLoadFailed = true },
                                     modifier = Modifier.fillMaxSize().clip(CircleShape).border(2.dp, Color(0xFFD6E4FF), CircleShape)
                                 )
                             } else {
@@ -1364,15 +1378,24 @@ fun MeSettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     TextButton(
+                        enabled = !profileBusy,
                         onClick = {
                             photoPicker.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
                         }
                     ) {
-                        Icon(Icons.Default.CameraAlt, contentDescription = null, tint = RealBlueAction, modifier = Modifier.size(18.dp))
+                        if (profileBusy) {
+                            CircularProgressIndicator(color = RealBlueAction, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                        } else {
+                            Icon(Icons.Default.CameraAlt, contentDescription = null, tint = RealBlueAction, modifier = Modifier.size(18.dp))
+                        }
                         Spacer(Modifier.width(8.dp))
-                        Text("Upload / Change Profile Photo", color = RealBlueAction, fontWeight = FontWeight.Bold)
+                        Text(if (profileBusy) "Uploading photo..." else "Upload / Change Profile Photo", color = RealBlueAction, fontWeight = FontWeight.Bold)
+                    }
+                    if (!profileMsg.isNullOrBlank()) {
+                        val isErr = profileMsg!!.contains("fail", true) || profileMsg!!.contains("expired", true) || profileMsg!!.contains("error", true) || profileMsg!!.contains("large", true)
+                        Text(profileMsg!!, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (isErr) Color(0xFFD93025) else Color(0xFF15803D))
                     }
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Full Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email Address") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), singleLine = true, modifier = Modifier.fillMaxWidth())
