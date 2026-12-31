@@ -528,16 +528,25 @@ private fun collectionMetadata(key: String): CollectionMeta = when (key) {
         "banner_with_equipment"
     )
     "six_pack", "abs_focus" -> CollectionMeta(
-        "Six pack",
+        "Abs",
         "Carve defined abs and strengthen your entire core at home.",
         "hero_six_pack"
     )
+    "arm_focus" -> CollectionMeta("Arm")
+    "forearm_focus" -> CollectionMeta("Forearm")
+    "leg_focus" -> CollectionMeta("Leg")
+    "butt_focus" -> CollectionMeta("Butt")
+    "shoulder_back_focus" -> CollectionMeta("Shoulder & Back")
+    "challenge" -> CollectionMeta("Challenge Workouts")
     "full_body" -> CollectionMeta("Full Body")
     "beginner" -> CollectionMeta("Beginner")
     "intermediate" -> CollectionMeta("Intermediate")
     "advanced" -> CollectionMeta("Advanced")
     "hiit" -> CollectionMeta("HIIT")
     "low_impact" -> CollectionMeta("Low Impact")
+    "dur_lt7" -> CollectionMeta("<7 mins")
+    "dur_7_15" -> CollectionMeta("7-15 mins")
+    "dur_16_30" -> CollectionMeta("16-30 mins")
     "dur_10" -> CollectionMeta("≤10 mins")
     "dur_20" -> CollectionMeta("11-20 mins")
     "dur_30" -> CollectionMeta("21-30 mins")
@@ -554,18 +563,140 @@ private fun filterWorkoutsByCollection(key: String): List<CatalogWorkout> = when
     "stretch" -> LocalCatalog.workouts.filter { "stretch" in it.categories }
     "equipment" -> LocalCatalog.workouts.filter { "equipment" in it.categories }
     "chest_collection" -> LocalCatalog.workouts.filter { "chest_collection" in it.categories || it.focusGroup == "Chest" }
-    "arm_shoulder" -> LocalCatalog.workouts.filter { "arm_shoulder" in it.categories || it.focusGroup == "Arm" || it.focusGroup == "Forearm" }
+    "arm_shoulder" -> LocalCatalog.workouts.filter { "arm_shoulder" in it.categories || it.focusGroup == "Arm" || it.focusGroup == "Forearm" || it.focusGroup == "Shoulder & Back" }
     "butt_leg" -> LocalCatalog.workouts.filter { "butt_leg" in it.categories || it.focusGroup == "Leg" || it.focusGroup == "Butt" }
     "six_pack", "abs_focus" -> LocalCatalog.workouts.filter { it.focusGroup == "Abs" }
+    "arm_focus" -> LocalCatalog.workouts.filter { it.focusGroup == "Arm" }
+    "forearm_focus" -> LocalCatalog.workouts.filter { it.focusGroup == "Forearm" }
+    "leg_focus" -> LocalCatalog.workouts.filter { it.focusGroup == "Leg" }
+    "butt_focus" -> LocalCatalog.workouts.filter { it.focusGroup == "Butt" }
+    "shoulder_back_focus" -> LocalCatalog.workouts.filter { it.focusGroup == "Shoulder & Back" }
+    "challenge" -> LocalCatalog.workouts.filter { "challenge" in it.categories || it.planDays != null }
     "full_body" -> LocalCatalog.workouts.filter { it.focusGroup == "Full Body" }
     "beginner" -> LocalCatalog.workouts.filter { it.difficulty == 1 }
     "intermediate" -> LocalCatalog.workouts.filter { it.difficulty == 2 }
     "advanced" -> LocalCatalog.workouts.filter { it.difficulty == 3 }
     "hiit" -> LocalCatalog.workouts.filter { "hiit" in it.categories }
     "low_impact" -> LocalCatalog.workouts.filter { "low_impact" in it.categories }
+    "dur_lt7" -> LocalCatalog.workouts.filter { it.durationMins < 7 }
+    "dur_7_15" -> LocalCatalog.workouts.filter { it.durationMins in 7..15 }
+    "dur_16_30" -> LocalCatalog.workouts.filter { it.durationMins in 16..30 }
     "dur_10" -> LocalCatalog.workouts.filter { it.durationMins <= 10 }
     "dur_20" -> LocalCatalog.workouts.filter { it.durationMins in 11..20 }
     "dur_30" -> LocalCatalog.workouts.filter { it.durationMins in 21..30 }
     "dur_30p" -> LocalCatalog.workouts.filter { it.durationMins > 30 }
     else -> LocalCatalog.workouts
+}
+
+/**
+ * Full searchable browser for all 500 exercises in LocalCatalog.
+ */
+@Composable
+fun AllExercisesScreen(onBack: () -> Unit) {
+    val areas = listOf("All", "Abs", "Arm", "Forearm", "Chest", "Leg", "Butt", "Shoulder & Back", "Full Body", "Stretch")
+    var selectedArea by remember { mutableStateOf("All") }
+    var search by remember { mutableStateOf("") }
+
+    val filtered = remember(selectedArea, search) {
+        LocalCatalog.exercises.filter { ex ->
+            val okArea = selectedArea == "All" || ex.focusArea.equals(selectedArea, ignoreCase = true)
+            val okSearch = search.isBlank() ||
+                ex.name.contains(search, ignoreCase = true) ||
+                ex.primaryMuscle.contains(search, ignoreCase = true)
+            okArea && okSearch
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().background(Color.White)) {
+        AppBackTopBar(title = "All Exercises (${LocalCatalog.exercises.size})", onBack = onBack)
+
+        androidx.compose.material3.OutlinedTextField(
+            value = search,
+            onValueChange = { search = it },
+            placeholder = { Text("Search ${LocalCatalog.exercises.size} exercises...") },
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+        )
+
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(areas) { area ->
+                val active = area == selectedArea
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (active) RealBlueAction else Color(0xFFF2F3F6),
+                    modifier = Modifier.clickable { selectedArea = area }
+                ) {
+                    Text(
+                        text = area,
+                        fontSize = 13.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        color = if (active) Color.White else RealGuideTextBlack,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = "${filtered.size} exercises",
+            fontSize = 12.sp,
+            color = RealGuideTextGray,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+        )
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(filtered, key = { it.id }) { ex ->
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFFF7F8FA),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        com.homeworkout.clone.ui.components.ExerciseFigureAnimation(
+                            animType = ex.animType,
+                            animate = false,
+                            gifUrl = ex.gifUrl,
+                            modifier = Modifier.size(58.dp).clip(RoundedCornerShape(12.dp)).background(Color.White)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = ex.name,
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = RealGuideTextBlack,
+                                maxLines = 2
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = "${ex.focusArea} · ${ex.primaryMuscle}",
+                                fontSize = 12.sp,
+                                color = RealGuideTextGray
+                            )
+                        }
+                        Text(
+                            text = if (ex.defaultMode == "TIME") "${ex.defaultValue}s" else "x${ex.defaultValue}",
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.sp,
+                            color = RealBlueAction
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

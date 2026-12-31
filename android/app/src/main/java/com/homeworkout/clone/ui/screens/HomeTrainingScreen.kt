@@ -107,6 +107,7 @@ import java.time.LocalDate
 @Composable
 fun HomeTrainingScreen(
     localState: AppLocalState,
+    serverStreak: Pair<Int, Int> = 0 to 0,
     entitlement: EntitlementDto = EntitlementDto(),
     onOpenPaywall: () -> Unit = {},
     onOpenWorkout: (Int) -> Unit,
@@ -116,6 +117,7 @@ fun HomeTrainingScreen(
     onOpenPlan: (String) -> Unit,
     onOpenCustomWorkout: () -> Unit,
     onOpenCollection: (String) -> Unit,
+    onOpenAllExercises: () -> Unit = {},
     onGoDiscover: () -> Unit,
     onOpenWeeklyGoal: () -> Unit,
     onDismissSale: () -> Unit
@@ -144,16 +146,11 @@ fun HomeTrainingScreen(
         when (selectedGoalTab) {
             "Burn Fat" -> LocalCatalog.workouts.filter { "burn_fat" in it.categories }
             "Keep Fit" -> LocalCatalog.workouts.filter { "keep_fit" in it.categories }
-            else -> listOfNotNull(
-                LocalCatalog.workoutsById[119],
-                LocalCatalog.workoutsById[707],
-                LocalCatalog.workoutsById[116],
-                LocalCatalog.workoutsById[105],
-                LocalCatalog.workoutsById[111],
-                LocalCatalog.workoutsById[114]
-            )
+            else -> LocalCatalog.workouts.filter { "build_muscle" in it.categories }
         }
     }
+    val (localStreak, _) = remember(localState.sessions, today) { localState.computeStreaks(today) }
+    val displayStreak = maxOf(localStreak, serverStreak.first)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(RealGuideBg),
@@ -177,13 +174,31 @@ fun HomeTrainingScreen(
                     color = RealGuideTextBlack,
                     letterSpacing = (-0.2).sp
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(
-                        imageVector = Icons.Default.LocalFireDepartment,
-                        contentDescription = "Streak",
-                        tint = RealFlame,
-                        modifier = Modifier.size(30.dp).clickable { onOpenHistory() }
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onOpenHistory() }
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocalFireDepartment,
+                            contentDescription = "Streak",
+                            tint = RealFlame,
+                            modifier = Modifier.size(26.dp)
+                        )
+                        if (displayStreak > 0) {
+                            Spacer(Modifier.width(3.dp))
+                            Text(
+                                text = "$displayStreak",
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                color = RealFlame
+                            )
+                        }
+                    }
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = if (entitlement.isPro) Color(0xFFFFF3C4) else RealGoldBg,
@@ -470,14 +485,17 @@ fun HomeTrainingScreen(
 
         // Body Focus Section (p.1, 2, 10)
         item {
-            Text(
-                "Body Focus",
-                fontFamily = OutfitFontFamily,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 18.sp,
-                color = RealGuideTextBlack,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
+            val activeFocusKey = when (selectedFocusTab) {
+                "Abs" -> "abs_focus"
+                "Arm" -> "arm_focus"
+                "Forearm" -> "forearm_focus"
+                "Chest" -> "chest_collection"
+                "Leg" -> "leg_focus"
+                "Butt" -> "butt_focus"
+                "Shoulder & Back" -> "shoulder_back_focus"
+                else -> "abs_focus"
+            }
+            SectionHeaderWithMore("Body Focus") { onOpenCollection(activeFocusKey) }
             Spacer(Modifier.height(12.dp))
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
@@ -653,14 +671,9 @@ fun HomeTrainingScreen(
 
         // Recommended Banner — HEIGHT INCREASE (p.3)
         item {
-            Text(
-                "Recommended",
-                fontFamily = OutfitFontFamily,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 18.sp,
-                color = RealGuideTextBlack,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
+            val heightWorkouts = remember { LocalCatalog.workouts.filter { "height" in it.categories } }
+            val heightExercisesTotal = remember(heightWorkouts) { heightWorkouts.sumOf { it.exerciseCountLabel } }
+            SectionHeaderWithMore("Recommended") { onOpenCollection("height") }
             Spacer(Modifier.height(10.dp))
             Box(
                 modifier = Modifier
@@ -680,7 +693,7 @@ fun HomeTrainingScreen(
                         )
                     )
                 )
-                Column(modifier = Modifier.align(Alignment.CenterStart).padding(20.dp).fillMaxWidth(0.56f)) {
+                Column(modifier = Modifier.align(Alignment.CenterStart).padding(20.dp).fillMaxWidth(0.68f)) {
                     Text(
                         "HEIGHT\nINCREASE",
                         fontFamily = OutfitFontFamily,
@@ -694,7 +707,7 @@ fun HomeTrainingScreen(
                     Spacer(Modifier.height(8.dp))
                     Surface(shape = RoundedCornerShape(14.dp), color = Color(0xCC3B6C9E)) {
                         Text(
-                            text = "7 Workouts",
+                            text = "${heightWorkouts.size} Workouts · $heightExercisesTotal Exercises",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
@@ -769,14 +782,12 @@ fun HomeTrainingScreen(
 
         // Popular Goals (p.4–5)
         item {
-            Text(
-                "Popular Goals",
-                fontFamily = OutfitFontFamily,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 18.sp,
-                color = RealGuideTextBlack,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
+            val activeGoalKey = when (selectedGoalTab) {
+                "Burn Fat" -> "burn_fat"
+                "Keep Fit" -> "keep_fit"
+                else -> "build_muscle"
+            }
+            SectionHeaderWithMore("Popular Goals") { onOpenCollection(activeGoalKey) }
             Spacer(Modifier.height(12.dp))
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
@@ -863,6 +874,27 @@ fun HomeTrainingScreen(
 
         // Explore more workouts collage banner (p.5)
         item {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFFEEF4FF),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 14.dp)
+                    .clickable(onClick = onOpenAllExercises)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("All ${LocalCatalog.exercises.size} Exercises", fontFamily = OutfitFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = RealBlueAction)
+                        Text("Browse & search every exercise", fontSize = 12.sp, color = RealGuideTextGray)
+                    }
+                    Text("View →", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = RealBlueAction)
+                }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -179,6 +179,7 @@ fun WalkingTrackerScreen(
     userWeightKg: Double,
     isPro: Boolean,
     walkSessions: List<WalkSessionItemDto>,
+    walkSaveStatus: String? = null,
     tracks: List<MotivationTrackDto>,
     onRefresh: () -> Unit,
     onSaveSession: (WalkSessionRequest) -> Unit,
@@ -209,15 +210,20 @@ fun WalkingTrackerScreen(
     var liveProvider by remember { mutableStateOf("") }
     var startLat by remember { mutableStateOf<Double?>(null) }
     var startLng by remember { mutableStateOf<Double?>(null) }
+    var startAccuracyM by remember { mutableStateOf<Float?>(null) }
     var lastLat by remember { mutableStateOf<Double?>(null) }
     var lastLng by remember { mutableStateOf<Double?>(null) }
+    var lastFixTimeMs by remember { mutableStateOf(0L) }
+    var awaitingStartFix by remember { mutableStateOf(false) }
+    var startLockRequestedMs by remember { mutableStateOf(0L) }
+    var bestCandidateLoc by remember { mutableStateOf<Location?>(null) }
+    var resetMapTrigger by remember { mutableIntStateOf(0) }
     var startIso by remember { mutableStateOf("") }
     var lastSlowWarnSec by remember { mutableIntStateOf(-99) }
     var lastMotivateDist by remember { mutableDoubleStateOf(0.0) }
     var slowDurationSec by remember { mutableIntStateOf(0) }
     var startWhenPermGranted by remember { mutableStateOf(false) }
     val route = remember { mutableStateListOf<RoutePointDto>() }
-    var lastSummary by remember { mutableStateOf<WalkSessionRequest?>(null) }
 
     var playingTrackId by remember { mutableStateOf<String?>(null) }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
@@ -282,18 +288,17 @@ fun WalkingTrackerScreen(
             slowDurationSec = 0
             lastMotivateDist = 0.0
             lastSlowWarnSec = -99
-            startLat = liveLat; startLng = liveLng
-            lastLat = liveLat; lastLng = liveLng
+            // Wait for a FRESH accurate live GPS fix (never drop Start S pin on a stale cached street!)
+            startLat = null; startLng = null; startAccuracyM = null
+            lastLat = null; lastLng = null; lastFixTimeMs = 0L
+            bestCandidateLoc = null
+            awaitingStartFix = true
+            startLockRequestedMs = System.currentTimeMillis()
             route.clear()
-            if (liveLat != null && liveLng != null) {
-                route.add(RoutePointDto(liveLat!!, liveLng!!))
-                statusText = "Start saved (${String.format(Locale.US, "%.5f", liveLat)}, ${String.format(Locale.US, "%.5f", liveLng)})"
-            } else {
-                statusText = "Acquiring GPS start point..."
-            }
-            lastSummary = null
+            resetMapTrigger++
+            statusText = "Locking exact GPS start point..."
             startIso = Instant.now().toString()
-            speakWithDucking("Walking started! Let's go ${userName.ifBlank { "Athlete" }}.")
+            speakWithDucking("Walking started! Locking your starting point.")
         } else if (!fine) {
             startWhenPermGranted = false
             statusText = "Location permission denied — grant location to track live GPS."
@@ -317,39 +322,90 @@ fun WalkingTrackerScreen(
         val fused = LocationServices.getFusedLocationProviderClient(context)
 
         fun applyLocation(loc: Location, srcLabel: String = "") {
+            val nowMs = System.currentTimeMillis()
+            val ageMs = (nowMs - loc.time).coerceAtLeast(0L)
+            val acc = if (loc.hasAccuracy()) loc.accuracy else 999f
             val lat = loc.latitude
             val lng = loc.longitude
-            liveLat = lat
-            liveLng = lng
-            liveAccuracyM = if (loc.hasAccuracy()) loc.accuracy else null
-            liveProvider = srcLabel.ifBlank { (loc.provider ?: "GPS") }.uppercase(Locale.US)
+            val providerLbl = srcLabel.ifBlank { (loc.provider ?: "GPS") }.uppercase(Locale.US)
+
+            // Reject very stale fixes (>5 min) even for map preview
+            if (ageMs <= 300_000L || liveLat == null) {
+                liveLat = lat
+                liveLng = lng
+                liveAccuracyM = if (loc.hasAccuracy()) loc.accuracy else null
+                liveProvider = providerLbl
+            }
             systemGpsOn = true
+
             if (!tracking) {
-                statusText = if (loc.hasAccuracy()) "Live GPS ready (±${loc.accuracy.toInt()} m)" else "Live GPS ready"
+                statusText = when {
+                    ageMs > 30_000L -> "Updating live GPS position..."
+                    loc.hasAccuracy() -> "Live GPS ready (±${loc.accuracy.toInt()} m)"
+                    else -> "Live GPS ready"
+                }
                 return
             }
-            if (startLat == null) {
-                startLat = lat; startLng = lng
-                lastLat = lat; lastLng = lng
-                route.add(RoutePointDto(lat, lng))
-                statusText = "Start saved (${String.format(Locale.US, "%.5f", lat)}, ${String.format(Locale.US, "%.5f", lng)})"
+
+            // Phase A: Fresh Start-Point Lock (prevents S pin dropping on stale/wrong street!)
+            if (awaitingStartFix || startLat == null) {
+                if (ageMs <= 15_000L) {
+                    val prevBest = bestCandidateLoc
+                    if (prevBest == null || acc < (if (prevBest.hasAccuracy()) prevBest.accuracy else 999f)) {
+                        bestCandidateLoc = loc
+                    }
+                    val waitedMs = nowMs - startLockRequestedMs
+                    val chosen = if (acc <= 25f) loc else if (waitedMs >= 5_500L) {
+                        bestCandidateLoc?.takeIf { (if (it.hasAccuracy()) it.accuracy else 999f) <= 50f }
+                    } else null
+                    if (chosen != null) {
+                        startLat = chosen.latitude
+                        startLng = chosen.longitude
+                        startAccuracyM = if (chosen.hasAccuracy()) chosen.accuracy else null
+                        lastLat = chosen.latitude
+                        lastLng = chosen.longitude
+                        lastFixTimeMs = chosen.time.coerceAtLeast(nowMs - 1000L)
+                        awaitingStartFix = false
+                        route.clear()
+                        route.add(RoutePointDto(chosen.latitude, chosen.longitude))
+                        statusText = "Start locked (±${(startAccuracyM ?: acc).toInt()} m)"
+                    } else {
+                        statusText = "Refining start accuracy (±${acc.toInt()} m)..."
+                    }
+                } else {
+                    statusText = "Waiting for fresh GPS signal..."
+                }
                 return
             }
-            val d = haversineM(lastLat!!, lastLng!!, lat, lng)
-            if (d in 1.5..80.0) {
-                distanceM += d
-                lastLat = lat; lastLng = lng
-                route.add(RoutePointDto(lat, lng))
-                val spdKmh = if (loc.hasSpeed()) loc.speed * 3.6 else (d / 2.0) * 3.6
-                currentSpeedKmh = spdKmh.coerceIn(0.0, 20.0)
-                statusText = "Tracking live GPS (${route.size} pts)"
-            }
+
+            // Phase B: Filtered Walking Route (reject stale fixes, poor accuracy, teleport spikes & jitter)
+            if (ageMs > 15_000L || acc > 25f) return
+            val prevLat = lastLat ?: return
+            val prevLng = lastLng ?: return
+            val rawDist = haversineM(prevLat, prevLng, lat, lng)
+            val dtSec = ((loc.time - lastFixTimeMs) / 1000.0).coerceAtLeast(0.8)
+            val impliedSpeedKmh = (rawDist / dtSec) * 3.6
+            // Walking filter: ignore standing jitter (<3m) and impossible teleport jumps (>12.5 km/h)
+            if (rawDist < 3.0 || impliedSpeedKmh > 12.5 || rawDist > 45.0) return
+
+            // Smooth polyline coordinate slightly for crisp street-hugging path
+            val smLat = prevLat * 0.28 + lat * 0.72
+            val smLng = prevLng * 0.28 + lng * 0.72
+            val stepDist = haversineM(prevLat, prevLng, smLat, smLng)
+            distanceM += stepDist
+            lastLat = smLat
+            lastLng = smLng
+            lastFixTimeMs = loc.time
+            route.add(RoutePointDto(smLat, smLng))
+            val spdKmh = if (loc.hasSpeed() && loc.speed in 0.2f..4.2f) loc.speed * 3.6 else impliedSpeedKmh
+            currentSpeedKmh = spdKmh.coerceIn(0.0, 12.0)
+            statusText = "Tracking live GPS (${route.size} pts · ±${acc.toInt()} m)"
         }
 
-        // 1) Instant cached fix from Play Services or LocationManager
+        // 1) Instant preview fix from Play Services / LocationManager (start lock still waits for fresh fix!)
         runCatching {
             fused.lastLocation.addOnSuccessListener { loc ->
-                if (loc != null) applyLocation(loc, "FUSED")
+                if (loc != null && !tracking) applyLocation(loc, "FUSED")
             }
             fused.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null).addOnSuccessListener { loc ->
                 if (loc != null) applyLocation(loc, "FUSED")
@@ -360,7 +416,7 @@ fun WalkingTrackerScreen(
                 lm.getLastKnownLocation(LocationManager.GPS_PROVIDER),
                 lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
             ).maxByOrNull { it.time }
-            if (best != null && liveLat == null) {
+            if (best != null && !tracking && liveLat == null) {
                 applyLocation(best)
             }
         }
@@ -479,6 +535,7 @@ fun WalkingTrackerScreen(
                 startLng = startLng,
                 routePoints = route.toList(),
                 isTracking = tracking,
+                resetTrigger = resetMapTrigger,
                 onEnableGpsSettings = {
                     runCatching {
                         context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
@@ -581,7 +638,7 @@ fun WalkingTrackerScreen(
                                     startedAt = startIso.ifBlank { Instant.now().toString() },
                                     completedAt = Instant.now().toString()
                                 )
-                                lastSummary = req
+                                awaitingStartFix = false
                                 onSaveSession(req)
                                 speakWithDucking("Walk complete! You covered ${String.format("%.2f", distanceM / 1000.0)} km and burned ${caloriesBurned.toInt()} calories.")
                             }
@@ -620,8 +677,9 @@ fun WalkingTrackerScreen(
             }
         }
 
-        // Post-walk Summary Report Card
-        lastSummary?.let { sum ->
+        // Persistent Latest Walk Report Card (stays visible even after navigating away & returning!)
+        val latestSaved = walkSessions.firstOrNull()
+        if (latestSaved != null) {
             item {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
@@ -630,10 +688,36 @@ fun WalkingTrackerScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Walk Report Saved!", fontFamily = OutfitFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = RealBlueAction)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Last Saved Walk Report",
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.5.sp,
+                                color = RealBlueAction
+                            )
+                            Text(
+                                text = latestSaved.localDate,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = RealBlueAction
+                            )
+                        }
+                        if (!walkSaveStatus.isNullOrBlank()) {
+                            Text(
+                                text = walkSaveStatus,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF15803D)
+                            )
+                        }
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Distance: ${String.format("%.2f", sum.distanceM / 1000.0)} km · Time: ${sum.durationSec / 60}m ${sum.durationSec % 60}s · Burned: ${sum.caloriesKcal.toInt()} kcal · Steps: ${sum.steps} · Slowdown alerts: ${sum.slowdownAlertsCount}",
+                            "Distance: ${String.format(Locale.US, "%.2f", latestSaved.distanceM / 1000.0)} km · Time: ${latestSaved.durationSec / 60}m ${latestSaved.durationSec % 60}s · Burned: ${latestSaved.caloriesKcal.toInt()} kcal · Steps: ${latestSaved.steps} · Slowdown alerts: ${latestSaved.slowdownAlertsCount}",
                             fontSize = 13.sp,
                             color = RealGuideTextBlack
                         )
@@ -773,6 +857,7 @@ private fun LiveWalkingMapCard(
     startLng: Double?,
     routePoints: List<RoutePointDto>,
     isTracking: Boolean,
+    resetTrigger: Int = 0,
     onEnableGpsSettings: () -> Unit,
     onRequestPermission: () -> Unit,
     onOpenGoogleMaps: () -> Unit
@@ -847,6 +932,12 @@ private fun LiveWalkingMapCard(
               else { map.removeLayer(satLayer); map.addLayer(streetLayer); }
             };
 
+            window.resetWalkMap = function() {
+              if (startMarker) { map.removeLayer(startMarker); startMarker = null; }
+              routeCasing.setLatLngs([]);
+              routeLine.setLatLngs([]);
+            };
+
             window.updateWalkMap = function(lat, lng, acc, sLat, sLng, pts, forceCenter) {
               if (lat === null || lng === null) return;
               var pos = [lat, lng];
@@ -913,6 +1004,12 @@ private fun LiveWalkingMapCard(
             val html = buildGoogleMapsIframeHtml(lat, lng, zoom, satelliteMode)
             wv.loadDataWithBaseURL("https://www.google.com", html, "text/html", "UTF-8", null)
         }
+    }
+
+    // Clear old start pin & polyline cleanly when a fresh walk begins
+    LaunchedEffect(useRouteMode, routeMapLoaded, resetTrigger) {
+        if (!useRouteMode || !routeMapLoaded || resetTrigger == 0) return@LaunchedEffect
+        routeWebViewRef?.evaluateJavascript("if (window.resetWalkMap) window.resetWalkMap();", null)
     }
 
     // Push live GPS coordinate + route polyline + satellite toggle into Route Leaflet WebView

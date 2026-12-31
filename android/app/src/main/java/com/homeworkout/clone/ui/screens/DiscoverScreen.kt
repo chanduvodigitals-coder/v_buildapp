@@ -60,7 +60,9 @@ fun DiscoverScreen(
     onOpenWorkout: (Int) -> Unit,
     onOpenSearch: () -> Unit,
     onOpenHistory: () -> Unit,
-    onOpenCollection: (String) -> Unit
+    onOpenCollection: (String) -> Unit,
+    onOpenChallenges: () -> Unit = {},
+    onOpenAllExercises: () -> Unit = {}
 ) {
     val picks = remember { LocalCatalog.workouts.filter { "picks" in it.categories }.plus(LocalCatalog.workoutsById[119]!!).plus(LocalCatalog.workoutsById[301]!!).distinctBy { it.id } }
     val beginners = remember { listOfNotNull(LocalCatalog.workoutsById[703], LocalCatalog.workoutsById[704], LocalCatalog.workoutsById[705]) }
@@ -204,7 +206,20 @@ fun DiscoverScreen(
 
         // Challenge (p.19)
         item {
-            DiscoverSectionTitle("Challenge")
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Challenge", fontFamily = OutfitFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = RealGuideTextBlack)
+                Text(
+                    "All ${LocalCatalog.challenges.size} →",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF0B57D0),
+                    modifier = Modifier.clickable(onClick = onOpenChallenges).padding(vertical = 4.dp)
+                )
+            }
             Spacer(Modifier.height(12.dp))
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
@@ -212,6 +227,24 @@ fun DiscoverScreen(
             ) {
                 items(challenges, key = { it.id }) { w ->
                     PortraitDiscoverCard(w, onClick = { onOpenWorkout(w.id) })
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFFEEF4FF),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable(onClick = onOpenAllExercises)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("All ${LocalCatalog.exercises.size} Exercises", fontFamily = OutfitFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Color(0xFF0B57D0))
+                        Text("Search by body area & movement", fontSize = 12.sp, color = RealGuideTextGray)
+                    }
+                    Text("Browse →", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0B57D0))
                 }
             }
             Spacer(Modifier.height(24.dp))

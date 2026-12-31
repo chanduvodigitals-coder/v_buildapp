@@ -139,6 +139,12 @@ class MainViewModel @Inject constructor(
     private val _walkSessions = MutableStateFlow<List<WalkSessionItemDto>>(emptyList())
     val walkSessions: StateFlow<List<WalkSessionItemDto>> = _walkSessions.asStateFlow()
 
+    private val _walkSaveStatus = MutableStateFlow<String?>(null)
+    val walkSaveStatus: StateFlow<String?> = _walkSaveStatus.asStateFlow()
+
+    private val _serverStreak = MutableStateFlow(0 to 0) // currentStreak to bestStreak
+    val serverStreak: StateFlow<Pair<Int, Int>> = _serverStreak.asStateFlow()
+
     private val _motivationTracks = MutableStateFlow<List<MotivationTrackDto>>(emptyList())
     val motivationTracks: StateFlow<List<MotivationTrackDto>> = _motivationTracks.asStateFlow()
 
@@ -269,17 +275,75 @@ class MainViewModel @Inject constructor(
 
     fun refreshWalkData() {
         viewModelScope.launch {
-            repo.fetchWalkSessions()?.let { _walkSessions.value = it.items }
+            val localWalks = localState.value.walkSessions
+            if (_walkSessions.value.isEmpty() && localWalks.isNotEmpty()) {
+                _walkSessions.value = localWalks
+            }
+            val remote = repo.fetchWalkSessions()?.items
+            if (remote != null) {
+                // Keep unsynced local walks (prefixed with "local-") merged cleanly above server walks
+                val pendingLocals = (_walkSessions.value + localWalks)
+                    .filter { it.id.startsWith("local-") }
+                    .distinctBy { it.id }
+                val merged = (pendingLocals + remote).distinctBy { it.id }.take(40)
+                _walkSessions.value = merged
+                localStore.saveWalkSessions(merged)
+            }
             repo.fetchMotivationTracks()?.let { _motivationTracks.value = it.items }
         }
     }
 
     fun saveWalkSession(req: WalkSessionRequest) {
         viewModelScope.launch {
-            repo.saveWalkSession(req)
-            refreshWalkData()
-            refreshSummary()
-            loadCoachCheckin()
+            val tempId = "local-${UUID.randomUUID()}"
+            val localItem = WalkSessionItemDto(
+                id = tempId,
+                localDate = req.localDate,
+                distanceM = req.distanceM,
+                durationSec = req.durationSec,
+                caloriesKcal = req.caloriesKcal,
+                steps = req.steps,
+                avgSpeedKmh = req.avgSpeedKmh,
+                slowdownAlertsCount = req.slowdownAlertsCount
+            )
+            // Persist offline-first immediately so leaving Walk tab NEVER loses the saved report
+            val updated = (listOf(localItem) + _walkSessions.value + localState.value.walkSessions)
+                .distinctBy { it.id }
+                .take(40)
+            _walkSessions.value = updated
+            localStore.saveWalkSessions(updated)
+
+            // Also add to local completed sessions immediately so Report & Day Streak update right away
+            localStore.addCompletedSession(
+                record = LocalSessionRecord(
+                    id = tempId,
+                    workoutId = 0,
+                    title = "Walk ${String.format(java.util.Locale.US, "%.2f", req.distanceM / 1000.0)} km",
+                    imageKey = "hero_lose_weight",
+                    localDate = req.localDate,
+                    timestampLabel = LocalProgressStore.formatTimestampNow(),
+                    durationSec = req.durationSec.coerceAtLeast(1),
+                    caloriesKcal = req.caloriesKcal,
+                    rating = null
+                )
+            )
+            _walkSaveStatus.value = "Walk saved!"
+
+            val res = repo.saveWalkSession(req)
+            if (res.isSuccess) {
+                // Remove local placeholder once server list returns the persisted DB row
+                val remote = repo.fetchWalkSessions()?.items
+                if (remote != null) {
+                    _walkSessions.value = remote
+                    localStore.saveWalkSessions(remote)
+                }
+                _walkSaveStatus.value = "Walk saved & synced to cloud!"
+                refreshSummary()
+                loadCoachCheckin()
+            } else {
+                val msg = friendlyApiError(res.exceptionOrNull() ?: Exception("Offline"), "Saved locally")
+                _walkSaveStatus.value = "Saved on phone ($msg)"
+            }
         }
     }
 
@@ -401,6 +465,7 @@ class MainViewModel @Inject constructor(
             val rep = repo.getSummary(today, tz)
             _summary.value = rep
             if (rep != null) {
+                _serverStreak.value = rep.currentStreak to rep.bestStreak
                 rep.todayBreakdown?.let {
                     _todayBreakdown.value = it
                     syncAlertPrefsAndAlarms(_entitlement.value, it)
@@ -1138,6 +1203,8 @@ class MainViewModel @Inject constructor(
             _entitlement.value = EntitlementDto()
             _billingStatus.value = null
             _walkSessions.value = emptyList()
+            _walkSaveStatus.value = null
+            _serverStreak.value = 0 to 0
             _motivationTracks.value = emptyList()
             _cameraPauseResponse.value = null
         }

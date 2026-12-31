@@ -67,6 +67,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1571,70 +1572,183 @@ private fun StepBodyMetrics(
     onWeightChange: (Double) -> Unit,
     onHeightChange: (Double) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    var editWeightOpen by remember { mutableStateOf(false) }
+    var editHeightOpen by remember { mutableStateOf(false) }
+    val latestWeight by rememberUpdatedState(weightKg)
+    val latestHeight by rememberUpdatedState(heightCm)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Spacer(Modifier.height(10.dp))
         Text("Let us know you better", fontFamily = OutfitFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 25.sp, color = VDarkText)
         Spacer(Modifier.height(6.dp))
-        Text("Let us know you better to help boost your workout\nresults", fontFamily = OutfitFontFamily, fontSize = 14.sp, color = VGrayText, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(34.dp))
+        Text("Tap the number or drag the ruler to adjust", fontFamily = OutfitFontFamily, fontSize = 14.sp, color = VGrayText, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(28.dp))
 
         // Weight header + unit toggle
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Weight", fontFamily = OutfitFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = VDarkText)
             UnitTogglePill("kg", "lbs", useLbs, onToggleWeightUnit)
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         val displayW = if (useLbs) weightKg * 2.20462 else weightKg
-        Text(
-            text = buildAnnotatedString {
-                withStyle(SpanStyle(color = VBlueEnd, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)) { append("%.1f".format(displayW)) }
-                withStyle(SpanStyle(color = VDarkText, fontSize = 15.sp, fontWeight = FontWeight.Bold)) { append(if (useLbs) "  lbs" else "  kg") }
-            },
-            fontFamily = OutfitFontFamily
-        )
-        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MetricStepBtn("−") { onWeightChange((latestWeight - (if (useLbs) 0.4536 else 0.5)).coerceIn(30.0, 200.0)) }
+            Spacer(Modifier.width(18.dp))
+            Text(
+                text = buildAnnotatedString {
+                    withStyle(SpanStyle(color = VBlueEnd, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)) { append("%.1f".format(displayW)) }
+                    withStyle(SpanStyle(color = VDarkText, fontSize = 15.sp, fontWeight = FontWeight.Bold)) { append(if (useLbs) "  lbs" else "  kg") }
+                },
+                fontFamily = OutfitFontFamily,
+                modifier = Modifier.clickable { editWeightOpen = true }.padding(horizontal = 6.dp, vertical = 4.dp)
+            )
+            Spacer(Modifier.width(18.dp))
+            MetricStepBtn("+") { onWeightChange((latestWeight + (if (useLbs) 0.4536 else 0.5)).coerceIn(30.0, 200.0)) }
+        }
+        Spacer(Modifier.height(8.dp))
         TickRuler(
             value = weightKg,
-            min = 35.0,
-            max = 180.0,
-            onDragDelta = { delta -> onWeightChange((weightKg - delta * 0.15).coerceIn(35.0, 180.0)) }
+            min = 30.0,
+            max = 200.0,
+            onDragDelta = { delta -> onWeightChange((latestWeight - delta * 0.14).coerceIn(30.0, 200.0)) }
         )
 
-        Spacer(Modifier.height(42.dp))
+        Spacer(Modifier.height(34.dp))
 
         // Height header + unit toggle
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Height", fontFamily = OutfitFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = VDarkText)
             UnitTogglePill("cm", "ft", useFt, onToggleHeightUnit)
         }
-        Spacer(Modifier.height(14.dp))
-        if (useFt) {
-            val totalIn = (heightCm / 2.54).roundToInt()
-            Text(
-                text = buildAnnotatedString {
-                    withStyle(SpanStyle(color = VBlueEnd, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)) { append("${totalIn / 12}") }
-                    withStyle(SpanStyle(color = VDarkText, fontSize = 15.sp, fontWeight = FontWeight.Bold)) { append(" ft  ") }
-                    withStyle(SpanStyle(color = VBlueEnd, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)) { append("${totalIn % 12}") }
-                    withStyle(SpanStyle(color = VDarkText, fontSize = 15.sp, fontWeight = FontWeight.Bold)) { append(" in") }
-                },
-                fontFamily = OutfitFontFamily
-            )
-        } else {
-            Text(
-                text = buildAnnotatedString {
-                    withStyle(SpanStyle(color = VBlueEnd, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)) { append("${heightCm.roundToInt()}") }
-                    withStyle(SpanStyle(color = VDarkText, fontSize = 15.sp, fontWeight = FontWeight.Bold)) { append("  cm") }
-                },
-                fontFamily = OutfitFontFamily
-            )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MetricStepBtn("−") { onHeightChange((latestHeight - (if (useFt) 2.54 else 1.0)).coerceIn(110.0, 230.0)) }
+            Spacer(Modifier.width(18.dp))
+            if (useFt) {
+                val totalIn = (heightCm / 2.54).roundToInt()
+                Text(
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = VBlueEnd, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)) { append("${totalIn / 12}") }
+                        withStyle(SpanStyle(color = VDarkText, fontSize = 15.sp, fontWeight = FontWeight.Bold)) { append(" ft  ") }
+                        withStyle(SpanStyle(color = VBlueEnd, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)) { append("${totalIn % 12}") }
+                        withStyle(SpanStyle(color = VDarkText, fontSize = 15.sp, fontWeight = FontWeight.Bold)) { append(" in") }
+                    },
+                    fontFamily = OutfitFontFamily,
+                    modifier = Modifier.clickable { editHeightOpen = true }.padding(horizontal = 6.dp, vertical = 4.dp)
+                )
+            } else {
+                Text(
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = VBlueEnd, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)) { append("${heightCm.roundToInt()}") }
+                        withStyle(SpanStyle(color = VDarkText, fontSize = 15.sp, fontWeight = FontWeight.Bold)) { append("  cm") }
+                    },
+                    fontFamily = OutfitFontFamily,
+                    modifier = Modifier.clickable { editHeightOpen = true }.padding(horizontal = 6.dp, vertical = 4.dp)
+                )
+            }
+            Spacer(Modifier.width(18.dp))
+            MetricStepBtn("+") { onHeightChange((latestHeight + (if (useFt) 2.54 else 1.0)).coerceIn(110.0, 230.0)) }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         TickRuler(
             value = heightCm,
-            min = 120.0,
-            max = 220.0,
-            onDragDelta = { delta -> onHeightChange((heightCm - delta * 0.16).coerceIn(120.0, 220.0)) }
+            min = 110.0,
+            max = 230.0,
+            onDragDelta = { delta -> onHeightChange((latestHeight - delta * 0.16).coerceIn(110.0, 230.0)) }
         )
+        Spacer(Modifier.height(16.dp))
+    }
+
+    if (editWeightOpen) {
+        var txt by remember { mutableStateOf("%.1f".format(if (useLbs) weightKg * 2.20462 else weightKg)) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { editWeightOpen = false },
+            containerColor = Color.White,
+            title = { Text("Enter Weight (${if (useLbs) "lbs" else "kg"})", fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold) },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = txt,
+                    onValueChange = { txt = it },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.Button(
+                    onClick = {
+                        txt.toDoubleOrNull()?.let { v ->
+                            val kg = if (useLbs) v / 2.20462 else v
+                            onWeightChange(kg.coerceIn(30.0, 200.0))
+                        }
+                        editWeightOpen = false
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = VBlueEnd)
+                ) { Text("Set") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { editWeightOpen = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (editHeightOpen) {
+        var txt by remember { mutableStateOf("${heightCm.roundToInt()}") }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { editHeightOpen = false },
+            containerColor = Color.White,
+            title = { Text("Enter Height (cm)", fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold) },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = txt,
+                    onValueChange = { txt = it },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.Button(
+                    onClick = {
+                        txt.toDoubleOrNull()?.let { cm ->
+                            onHeightChange(cm.coerceIn(110.0, 230.0))
+                        }
+                        editHeightOpen = false
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = VBlueEnd)
+                ) { Text("Set") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { editHeightOpen = false }) { Text("Cancel") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun MetricStepBtn(symbol: String, onClick: () -> Unit) {
+    Surface(
+        shape = CircleShape,
+        color = Color(0xFFEEF4FF),
+        modifier = Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(symbol, fontFamily = OutfitFontFamily, fontWeight = FontWeight.Black, fontSize = 22.sp, color = VBlueEnd)
+        }
     }
 }
 
@@ -1654,12 +1768,16 @@ private fun UnitTogglePill(left: String, right: String, rightSelected: Boolean, 
 
 @Composable
 private fun TickRuler(value: Double, min: Double, max: Double, onDragDelta: (Float) -> Unit) {
+    val currentOnDrag by rememberUpdatedState(onDragDelta)
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(54.dp)
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures { _, dragAmount -> onDragDelta(dragAmount) }
+            .pointerInput(min, max) {
+                detectHorizontalDragGestures { change, dragAmount ->
+                    change.consume()
+                    currentOnDrag(dragAmount)
+                }
             }
     ) {
         val midX = size.width / 2f

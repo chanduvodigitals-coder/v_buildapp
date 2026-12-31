@@ -878,7 +878,17 @@ fun ActiveWorkoutScreen(
                             }
                         }
 
-                        Row(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(54.dp)
+                                    .clip(RoundedCornerShape(27.dp))
+                                    .background(Color.White.copy(alpha = 0.22f))
+                                    .clickable { engine.previousExercise() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.SkipPrevious, contentDescription = "Previous", tint = Color.White, modifier = Modifier.size(26.dp))
+                            }
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
@@ -1071,13 +1081,19 @@ fun ActiveWorkoutScreen(
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val canPrev = snapshot.currentIndex > 0
                             Surface(
-                                modifier = Modifier.size(62.dp).clip(RoundedCornerShape(18.dp)).clickable { engine.previousExercise() },
-                                color = Color(0xFFF2F3F6),
+                                modifier = Modifier.size(62.dp).clip(RoundedCornerShape(18.dp)).clickable(enabled = canPrev) { engine.previousExercise() },
+                                color = if (canPrev) Color(0xFFF2F3F6) else Color(0xFFF7F8FA),
                                 shape = RoundedCornerShape(18.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.SkipPrevious, contentDescription = "Previous", tint = RealGuideTextBlack, modifier = Modifier.size(28.dp))
+                                    Icon(
+                                        Icons.Default.SkipPrevious,
+                                        contentDescription = "Previous",
+                                        tint = if (canPrev) RealGuideTextBlack else Color(0xFFBDC3CE),
+                                        modifier = Modifier.size(28.dp)
+                                    )
                                 }
                             }
                             Spacer(Modifier.width(14.dp))
@@ -1228,13 +1244,25 @@ fun ActiveWorkoutScreen(
                             color = Color.White
                         )
                         Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (snapshot.currentIndex > 0) {
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = Color.White.copy(alpha = 0.22f),
+                                    modifier = Modifier.clickable {
+                                        showPauseOverlay = false
+                                        engine.previousExercise()
+                                    }
+                                ) {
+                                    Text("Previous", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
+                                }
+                            }
                             Surface(
                                 shape = RoundedCornerShape(20.dp),
                                 color = Color.White.copy(alpha = 0.22f),
                                 modifier = Modifier.clickable { showRestEditDlg = true }
                             ) {
-                                Text("Edit Rest Time", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
+                                Text("Edit Rest Time", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
                             }
                             Surface(
                                 shape = RoundedCornerShape(20.dp),
@@ -1244,7 +1272,7 @@ fun ActiveWorkoutScreen(
                                     engine.restartCurrent()
                                 }
                             ) {
-                                Text("Restart", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
+                                Text("Restart", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
                             }
                         }
                     }

@@ -104,6 +104,7 @@ data class AppLocalState(
     val heightCm: Double = 170.0,
     val currentWeightKg: Double? = null,
     val sessions: List<LocalSessionRecord> = emptyList(),
+    val walkSessions: List<com.homeworkout.clone.data.remote.WalkSessionItemDto> = emptyList(),
     val weightLogs: List<LocalWeightEntry> = emptyList(),
     val customWorkouts: List<LocalCustomWorkout> = emptyList(),
     val recentSearches: List<String> = listOf("push", "abs"),
@@ -198,6 +199,7 @@ class LocalProgressStore @Inject constructor(
         val HEIGHT_CM = stringPreferencesKey("height_cm")
         val CURRENT_WEIGHT = stringPreferencesKey("current_weight_kg")
         val SESSIONS_JSON = stringPreferencesKey("sessions_json")
+        val WALK_SESSIONS_JSON = stringPreferencesKey("walk_sessions_json")
         val WEIGHTS_JSON = stringPreferencesKey("weights_json")
         val CUSTOM_WORKOUTS_JSON = stringPreferencesKey("custom_workouts_json")
         val RECENT_SEARCHES_JSON = stringPreferencesKey("recent_searches_json")
@@ -240,6 +242,11 @@ class LocalProgressStore @Inject constructor(
         val sessions: List<LocalSessionRecord> = parseJson(
             p[Keys.SESSIONS_JSON],
             object : TypeToken<List<LocalSessionRecord>>() {}.type,
+            emptyList()
+        )
+        val walkSessions: List<com.homeworkout.clone.data.remote.WalkSessionItemDto> = parseJson(
+            p[Keys.WALK_SESSIONS_JSON],
+            object : TypeToken<List<com.homeworkout.clone.data.remote.WalkSessionItemDto>>() {}.type,
             emptyList()
         )
         val weights: List<LocalWeightEntry> = parseJson(
@@ -317,6 +324,7 @@ class LocalProgressStore @Inject constructor(
             heightCm = p[Keys.HEIGHT_CM]?.toDoubleOrNull() ?: 170.0,
             currentWeightKg = p[Keys.CURRENT_WEIGHT]?.toDoubleOrNull(),
             sessions = sessions,
+            walkSessions = walkSessions,
             weightLogs = weights,
             customWorkouts = customWorkouts,
             recentSearches = recent,
@@ -644,6 +652,12 @@ class LocalProgressStore @Inject constructor(
         }
     }
 
+    suspend fun saveWalkSessions(items: List<com.homeworkout.clone.data.remote.WalkSessionItemDto>) {
+        context.progressDataStore.edit { p ->
+            p[Keys.WALK_SESSIONS_JSON] = gson.toJson(items.take(40))
+        }
+    }
+
     suspend fun restartOnboardingAndAuth() {
         context.progressDataStore.edit { p ->
             p[Keys.IS_SIGNED_IN] = false
@@ -658,6 +672,7 @@ class LocalProgressStore @Inject constructor(
             p.remove(Keys.HEALTH_NOTES)
             p.remove(Keys.AI_PLAN_JSON)
             p.remove(Keys.SESSIONS_JSON)
+            p.remove(Keys.WALK_SESSIONS_JSON)
             p.remove(Keys.WEIGHTS_JSON)
             p.remove(Keys.PAUSED_JSON)
             p.remove(Keys.PLAN_DAYS_JSON)

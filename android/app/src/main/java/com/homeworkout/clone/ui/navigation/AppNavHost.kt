@@ -45,6 +45,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.homeworkout.clone.ui.MainViewModel
 import com.homeworkout.clone.ui.screens.ActiveWorkoutScreen
+import com.homeworkout.clone.ui.screens.AllExercisesScreen
 import com.homeworkout.clone.ui.screens.AuthScreen
 import com.homeworkout.clone.ui.screens.ChallengeListScreen
 import com.homeworkout.clone.ui.screens.CollectionListScreen
@@ -104,6 +105,8 @@ fun AppNavHost(viewModel: MainViewModel = hiltViewModel()) {
     val billingStatus by viewModel.billingStatus.collectAsState()
     val smartSlots by viewModel.smartSlots.collectAsState()
     val walkSessions by viewModel.walkSessions.collectAsState()
+    val walkSaveStatus by viewModel.walkSaveStatus.collectAsState()
+    val serverStreak by viewModel.serverStreak.collectAsState()
     val motivationTracks by viewModel.motivationTracks.collectAsState()
     val cameraPauseResponse by viewModel.cameraPauseResponse.collectAsState()
     val cameraAiBusy by viewModel.cameraAiBusy.collectAsState()
@@ -250,6 +253,7 @@ fun AppNavHost(viewModel: MainViewModel = hiltViewModel()) {
             composable("training") {
                 HomeTrainingScreen(
                     localState = localState,
+                    serverStreak = serverStreak,
                     entitlement = entitlement,
                     onOpenPaywall = {
                         navController.navigate("settings") {
@@ -268,6 +272,7 @@ fun AppNavHost(viewModel: MainViewModel = hiltViewModel()) {
                     onOpenPlan = { slug -> navController.navigate("plan/$slug") },
                     onOpenCustomWorkout = { navController.navigate("custom") },
                     onOpenCollection = { key -> navController.navigate("collection/$key") },
+                    onOpenAllExercises = { navController.navigate("exercises") },
                     onGoDiscover = {
                         navController.navigate("discover") {
                             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -280,11 +285,15 @@ fun AppNavHost(viewModel: MainViewModel = hiltViewModel()) {
                 )
             }
             composable("walk") {
+                val mergedWalks = remember(walkSessions, localState.walkSessions) {
+                    (walkSessions + localState.walkSessions).distinctBy { it.id }
+                }
                 WalkingTrackerScreen(
                     userName = localState.userName,
                     userWeightKg = localState.currentWeightKg ?: 70.0,
                     isPro = entitlement.isPro,
-                    walkSessions = walkSessions,
+                    walkSessions = mergedWalks,
+                    walkSaveStatus = walkSaveStatus,
                     tracks = motivationTracks,
                     onRefresh = { viewModel.refreshWalkData() },
                     onSaveSession = { req -> viewModel.saveWalkSession(req) },
@@ -337,13 +346,19 @@ fun AppNavHost(viewModel: MainViewModel = hiltViewModel()) {
                     },
                     onOpenSearch = { navController.navigate("search") },
                     onOpenHistory = { navController.navigate("history") },
-                    onOpenCollection = { key -> navController.navigate("collection/$key") }
+                    onOpenCollection = { key -> navController.navigate("collection/$key") },
+                    onOpenChallenges = { navController.navigate("challenges") },
+                    onOpenAllExercises = { navController.navigate("exercises") }
                 )
+            }
+            composable("exercises") {
+                AllExercisesScreen(onBack = { navController.popBackStack() })
             }
             composable("report") {
                 ReportScreen(
                     localState = localState,
                     entitlement = entitlement,
+                    serverStreak = serverStreak,
                     todayBreakdown = todayBreakdown,
                     coachState = coachCheckinState,
                     activeCheckin = activeCheckinResult,
@@ -408,7 +423,8 @@ fun AppNavHost(viewModel: MainViewModel = hiltViewModel()) {
                         viewModel.openCatalogWorkout(id)
                         navController.navigate("preview/$id")
                     },
-                    onOpenCollection = { key -> navController.navigate("collection/$key") }
+                    onOpenCollection = { key -> navController.navigate("collection/$key") },
+                    onOpenAllExercises = { navController.navigate("exercises") }
                 )
             }
             composable(

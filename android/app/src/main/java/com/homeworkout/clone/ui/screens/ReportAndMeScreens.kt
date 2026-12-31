@@ -65,6 +65,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -137,6 +138,7 @@ import java.util.Locale
 fun ReportScreen(
     localState: AppLocalState,
     entitlement: EntitlementDto = EntitlementDto(),
+    serverStreak: Pair<Int, Int> = 0 to 0,
     todayBreakdown: TodayBreakdownDto = TodayBreakdownDto(),
     coachState: CoachCheckinGetResponse? = null,
     activeCheckin: CoachCheckinDto? = null,
@@ -154,7 +156,9 @@ fun ReportScreen(
     val weekStart = remember(today) { today.minusDays((today.dayOfWeek.value % 7).toLong()) }
     var selectedWeekDate by remember { mutableStateOf(today) }
     val completedDates = remember(localState.sessions) { localState.completedDatesSet() }
-    val (currentStreak, bestStreak) = remember(localState.sessions, today) { localState.computeStreaks(today) }
+    val (localStreak, localBest) = remember(localState.sessions, today) { localState.computeStreaks(today) }
+    val currentStreak = maxOf(localStreak, serverStreak.first)
+    val bestStreak = maxOf(localBest, serverStreak.second, if (localState.totalWorkouts > 0 || currentStreak > 0) 1 else 0)
 
     val isImperial = localState.unitSystem == "IMPERIAL"
     val unitLabel = if (isImperial) "lbs" else "kg"
@@ -270,6 +274,90 @@ fun ReportScreen(
                             mins = todayBreakdown.eveningMinutes,
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                }
+            }
+        }
+
+        // In-Progress / Resume Workouts Card (surfaces partial % completed workouts right in Report!)
+        val inProgress = localState.pausedProgress.values.filter { it.percentComplete > 0 }.sortedByDescending { it.percentComplete }
+        if (inProgress.isNotEmpty()) {
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.White,
+                    shadowElevation = 0.5.dp
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "In Progress",
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 16.sp,
+                            color = RealGuideTextBlack
+                        )
+                        inProgress.forEach { prog ->
+                            val w = com.homeworkout.clone.data.catalog.LocalCatalog.workoutsById[prog.workoutId]
+                            val wTitle = w?.title ?: "Workout #${prog.workoutId}"
+                            val wImg = w?.imageKey ?: "thumb_abs"
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xFFF6F8FC),
+                                modifier = Modifier.fillMaxWidth().clickable { onOpenWorkout(prog.workoutId) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    com.homeworkout.clone.ui.components.WorkoutArtwork(
+                                        imageKey = wImg,
+                                        contentDescription = wTitle,
+                                        modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp))
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            wTitle,
+                                            fontFamily = OutfitFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = RealGuideTextBlack,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            "${prog.percentComplete}% completed · ${prog.exerciseIndex}/${prog.totalExercises} exercises",
+                                            fontSize = 11.5.sp,
+                                            color = RealBlueAction,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Spacer(Modifier.height(6.dp))
+                                        LinearProgressIndicator(
+                                            progress = { (prog.percentComplete / 100f).coerceIn(0f, 1f) },
+                                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                                            color = RealBlueAction,
+                                            trackColor = Color(0xFFDDE5F4),
+                                            gapSize = 0.dp,
+                                            drawStopIndicator = {}
+                                        )
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    Surface(shape = RoundedCornerShape(12.dp), color = RealBlueAction) {
+                                        Text(
+                                            "Resume",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -659,7 +747,7 @@ fun ReportScreen(
                             Text(s.personalBest, fontSize = 13.sp, color = RealGuideTextGray)
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                "${maxOf(bestStreak, if (localState.totalWorkouts > 0) 1 else 0)} ${if (bestStreak == 1) "day" else "days"}",
+                                "$bestStreak ${if (bestStreak == 1) "day" else "days"}",
                                 fontFamily = OutfitFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 16.sp,

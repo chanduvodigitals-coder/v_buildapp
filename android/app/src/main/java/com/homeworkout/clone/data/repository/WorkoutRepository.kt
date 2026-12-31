@@ -268,8 +268,16 @@ class WorkoutRepository @Inject constructor(
     suspend fun fetchWalkSessions(): WalkSessionsResponse? =
         runCatching { api.getWalkSessions() }.getOrNull()
 
-    suspend fun saveWalkSession(req: WalkSessionRequest) {
-        runCatching { api.saveWalkSession(req) }
+    suspend fun saveWalkSession(req: WalkSessionRequest): Result<Unit> = runCatching {
+        try {
+            api.saveWalkSession(req)
+        } catch (err: retrofit2.HttpException) {
+            if (err.code() == 401 && refreshSessionIfPossible()) {
+                api.saveWalkSession(req)
+            } else {
+                throw err
+            }
+        }
     }
 
     suspend fun fetchMotivationTracks(): MotivationTracksResponse? =

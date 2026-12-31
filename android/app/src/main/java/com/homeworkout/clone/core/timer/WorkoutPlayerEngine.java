@@ -178,16 +178,29 @@ public final class WorkoutPlayerEngine {
         if (state == WorkoutState.IDLE || state == WorkoutState.COMPLETED || state == WorkoutState.ABORTED) {
             return;
         }
+        boolean wasRest = (state == WorkoutState.REST || (state == WorkoutState.PAUSED && resumeState == WorkoutState.REST));
+        if (wasRest) {
+            // Reopen the exercise just completed instead of jumping two exercises back
+            rewindLastRecordIfMatching(currentIndex);
+            enterCurrentExercise();
+            return;
+        }
         if (currentIndex > 0) {
             currentIndex -= 1;
-            if (!records.isEmpty() && records.get(records.size() - 1).getOrderIndex() == currentIndex) {
-                ExerciseExecutionRecord removed = records.remove(records.size() - 1);
-                accumulatedCalories = Math.max(0.0, accumulatedCalories - removed.getCaloriesKcal());
-                if (removed.isSkipped()) skippedCount = Math.max(0, skippedCount - 1);
-                else completedCount = Math.max(0, completedCount - 1);
-            }
+            rewindLastRecordIfMatching(currentIndex);
+            enterCurrentExercise();
+        } else {
+            enterCurrentExercise();
         }
-        enterReadyCountdown();
+    }
+
+    private void rewindLastRecordIfMatching(int targetOrderIndex) {
+        if (!records.isEmpty() && records.get(records.size() - 1).getOrderIndex() == targetOrderIndex) {
+            ExerciseExecutionRecord removed = records.remove(records.size() - 1);
+            accumulatedCalories = Math.max(0.0, accumulatedCalories - removed.getCaloriesKcal());
+            if (removed.isSkipped()) skippedCount = Math.max(0, skippedCount - 1);
+            else completedCount = Math.max(0, completedCount - 1);
+        }
     }
 
     public void restartCurrent() {

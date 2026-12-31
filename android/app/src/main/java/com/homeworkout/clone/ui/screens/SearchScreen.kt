@@ -88,7 +88,8 @@ fun SearchScreen(
     onClearRecent: () -> Unit,
     onCancel: () -> Unit,
     onOpenWorkout: (Int) -> Unit,
-    onOpenCollection: (String) -> Unit
+    onOpenCollection: (String) -> Unit,
+    onOpenAllExercises: () -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
     var showFeedback by remember { mutableStateOf(false) }
@@ -354,9 +355,9 @@ fun SearchScreen(
                     ) {
                         items(
                             listOf(
-                                Triple("≤10", "mins", "dur_10"),
-                                Triple("11-20", "mins", "dur_20"),
-                                Triple("21-30", "mins", "dur_30"),
+                                Triple("<7", "mins", "dur_lt7"),
+                                Triple("7-15", "mins", "dur_7_15"),
+                                Triple("16-30", "mins", "dur_16_30"),
                                 Triple(">30", "mins", "dur_30p")
                             )
                         ) { (big, unit, key) ->
@@ -378,6 +379,30 @@ fun SearchScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                }
+
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xFFEEF4FF),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .clickable(onClick = onOpenAllExercises)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("All ${LocalCatalog.exercises.size} Exercises", fontFamily = OutfitFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = RealBlueAction)
+                                Text("Browse & search every move by muscle area", fontSize = 12.sp, color = RealGuideTextGray)
+                            }
+                            Text("View →", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = RealBlueAction)
                         }
                     }
                     Spacer(Modifier.height(10.dp))

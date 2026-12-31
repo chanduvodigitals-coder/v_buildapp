@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
@@ -88,6 +89,7 @@ fun CustomWorkoutScreen(
 ) {
     var showAddSheet by remember { mutableStateOf(false) }
     var showNameDialog by remember { mutableStateOf(false) }
+    var editingWorkoutId by remember { mutableStateOf<String?>(null) }
     val pickedIds = remember { mutableStateListOf<Int>() }
     var customTitle by remember { mutableStateOf("My Custom Workout") }
 
@@ -166,33 +168,73 @@ fun CustomWorkoutScreen(
             ) {
                 items(customWorkouts, key = { it.id }) { cw ->
                     Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable { onStartCustomWorkout(cw) },
+                        modifier = Modifier.fillMaxWidth(),
                         color = Color(0xFFF6F7FA),
                         shape = RoundedCornerShape(16.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(56.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Brush.linearGradient(listOf(RealBlueStart, RealBlueEnd))),
-                                contentAlignment = Alignment.Center
+                        Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Brush.linearGradient(listOf(RealBlueStart, RealBlueEnd))),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(cw.title, fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = RealGuideTextBlack)
+                                    Text("${cw.exercises.size} exercises", fontSize = 13.sp, color = RealGuideTextGray)
+                                }
+                                IconButton(onClick = { onDeleteCustomWorkout(cw.id) }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = RealGuideTextGray)
+                                }
                             }
-                            Spacer(Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(cw.title, fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = RealGuideTextBlack)
-                                Text("${cw.exercises.size} exercises", fontSize = 13.sp, color = RealGuideTextGray)
-                            }
-                            IconButton(onClick = { onDeleteCustomWorkout(cw.id) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = RealGuideTextGray)
+                            Spacer(Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color.White,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD5E4FF)),
+                                    modifier = Modifier.weight(1f).clickable {
+                                        editingWorkoutId = cw.id
+                                        customTitle = cw.title
+                                        pickedIds.clear()
+                                        pickedIds.addAll(cw.exercises.map { it.exerciseId })
+                                        showAddSheet = true
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(vertical = 9.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Default.Edit, contentDescription = null, tint = RealBlueAction, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Edit", fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = RealBlueAction)
+                                    }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = RealBlueAction,
+                                    modifier = Modifier.weight(1f).clickable { onStartCustomWorkout(cw) }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(vertical = 9.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("Start", fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = Color.White)
+                                    }
+                                }
                             }
                         }
                     }
@@ -206,6 +248,7 @@ fun CustomWorkoutScreen(
                         .clip(RoundedCornerShape(28.dp))
                         .background(Brush.horizontalGradient(listOf(RealBlueStart, RealBlueEnd)))
                         .clickable {
+                            editingWorkoutId = null
                             pickedIds.clear()
                             showAddSheet = true
                         }
@@ -228,7 +271,9 @@ fun CustomWorkoutScreen(
             onDismiss = {
                 showAddSheet = false
                 if (pickedIds.isNotEmpty()) {
-                    customTitle = "Custom Plan ${customWorkouts.size + 1}"
+                    if (editingWorkoutId == null) {
+                        customTitle = "Custom Plan ${customWorkouts.size + 1}"
+                    }
                     showNameDialog = true
                 }
             }
@@ -239,7 +284,7 @@ fun CustomWorkoutScreen(
         AlertDialog(
             onDismissRequest = { showNameDialog = false },
             containerColor = Color.White,
-            title = { Text("Name Your Workout", fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold) },
+            title = { Text(if (editingWorkoutId != null) "Save Changes" else "Name Your Workout", fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = customTitle,
@@ -257,8 +302,14 @@ fun CustomWorkoutScreen(
                             LocalCustomExerciseRef(ex.id, ex.defaultMode, ex.defaultValue, 25)
                         }
                         if (refs.isNotEmpty()) {
-                            onSaveCustomWorkout(LocalCustomWorkout(title = customTitle.ifBlank { "My Workout" }, exercises = refs))
+                            val saved = if (editingWorkoutId != null) {
+                                LocalCustomWorkout(id = editingWorkoutId!!, title = customTitle.ifBlank { "My Workout" }, exercises = refs)
+                            } else {
+                                LocalCustomWorkout(title = customTitle.ifBlank { "My Workout" }, exercises = refs)
+                            }
+                            onSaveCustomWorkout(saved)
                         }
+                        editingWorkoutId = null
                         showNameDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = RealBlueAction)
